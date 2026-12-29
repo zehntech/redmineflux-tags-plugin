@@ -1,10 +1,10 @@
 class TagsController < ApplicationController
-  # rtg-010 (SEC-001): no skip_before_action :verify_authenticity_token. These
+  # no skip_before_action :verify_authenticity_token. These
   # admin actions also change the tags of password entries; the forms carry
   # the token and tags.js sends it with the delete request.
   before_action :require_admin
   before_action :find_tag, only: [:edit, :update]
-  before_action :bulk_find_tags, only: [:context_menu, :merge, :destroy]
+  before_action :bulk_find_tags, only: [:destroy]
 
   helper :tags
   include TagsHelper
@@ -35,11 +35,11 @@ class TagsController < ApplicationController
       respond_to do |format|
         if request.xhr? # AJAX request handling
           flash[:notice] = I18n.t('tags.delete_success')
-          format.js { render js: "window.location = '/settings/plugin/flux_tags?tab=#{params[:tab] || 'manage_tags'}'" }
+          format.js { render js: "window.location = '/settings/plugin/flux_tags?tab=#{settings_tab}'" }
         else
           format.html do
             flash[:notice] = I18n.t('tags.delete_success')
-            redirect_to controller: 'settings', action: 'plugin', id: 'flux_tags', tab: params[:tab] || 'manage_tags'
+            redirect_to controller: 'settings', action: 'plugin', id: 'flux_tags', tab: settings_tab
           end
           format.json { render json: { message: "Tags deleted successfully" }, status: :ok }
         end
@@ -53,7 +53,7 @@ class TagsController < ApplicationController
             flash[:error] = I18n.t('tags.delete_failure')
             redirect_to controller: 'settings', action: 'plugin', id: 'flux_tags', tab: 'manage_tags'
           end
-          format.json { render json: { success: false, error: e.message }, status: :not_found }
+          format.json { render json: { success: false, error: 'Tag not found' }, status: :not_found }
         end
       end
     end
@@ -63,8 +63,18 @@ class TagsController < ApplicationController
   
 
   def update
-    new_name = params[:tag][:name]
-    duplicate = ActsAsTaggableOn::Tag.where('LOWER(name) = LOWER(?)', new_name).where.not(id: @tag.id).first
+    new_name = RfFluxTags.clean_name(params[:tag].respond_to?(:key?) ? params[:tag][:name] : nil)
+    if new_name.blank? || new_name.length > 255
+      return render(json: { error: 'A tag name of 1 to 255 characters is required' }, status: :unprocessable_entity)
+    end
+    RfFluxTags::NameLock.with(new_name) { rf_flux_tags_update_named(new_name) }
+  end
+
+  private
+
+  # The duplicate check and the rename run under the name lock, so "bug" and "BUG" cannot be taken together.
+  def rf_flux_tags_update_named(new_name)
+    duplicate= ActsAsTaggableOn::Tag.where('LOWER(name) = LOWER(?)', new_name).where.not(id: @tag.id).first
 
     if duplicate
       render_tag_name_error(new_name, :taken)
@@ -99,41 +109,10 @@ class TagsController < ApplicationController
     end
   end
 
-  def context_menu
-    @tag = @tags.first if @tags.size == 1
-    @back = back_url
-    render layout: false
+  # The settings tab to come back to: a plain name, never text from the request pasted into a script.
+  def settings_tab
+    params[:tab].to_s.match?(/\A[a-z_]{1,40}\z/) ? params[:tab].to_s : 'manage_tags'
   end
-
-  def merge
-    if request.post? && params[:tag] && params[:tag][:name]
-      name = params[:tag][:name].to_s.strip
-      existing = ActsAsTaggableOn::Tag.where('LOWER(name) = LOWER(?)', name).first
-      if FluxTags::PasswordTags.name_too_long?(@tags.map(&:id) + [existing&.id].compact, name)
-        render json: { error: name_too_long_message }, status: :unprocessable_entity
-        return
-      end
-
-      before = FluxTags::PasswordTags.snapshot(@tags.map(&:id))
-      tag = nil
-      ActsAsTaggableOn::Tagging.transaction do
-        tag = existing || ActsAsTaggableOn::Tag.create!(name: name)
-        FluxTags::TagMerge.merge!(@tags, tag)
-      end
-      FluxTags::PasswordTags.instrument('merge', **before, new_name: tag.name)
-
-      respond_to do |format|
-        format.html do
-          redirect_to controller: 'settings', action: 'plugin', id: 'flux_tags', tab: 'manage_tags'
-        end
-        format.json { render json: { message: "Tags merged successfully", tag: tag }, status: :ok }
-      end
-    else
-      render json: { error: "Invalid merge request" }, status: :unprocessable_entity
-    end
-  end
-
-  private
 
   def name_too_long_message
     l(:error_flux_tags_name_too_long_for_password_tags, count: FluxTags::PasswordTags.name_max)

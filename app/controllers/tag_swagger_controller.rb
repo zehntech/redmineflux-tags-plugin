@@ -1,20 +1,20 @@
+# The API description needs a login like the rest of the plugin. The file is NOT in assets/ (everything there is
+# published at /plugin_assets/ without a login).
 class TagSwaggerController < ApplicationController
-  skip_before_action :check_if_login_required, only: [:index, :swagger, :preflight] 
- 
-  def preflight 
-    head :ok 
-  end 
- 
-  def index 
+  before_action :require_login
+
+
+  def index
     render html: '', layout: 'tag_swagger', content_type: 'text/html' 
   end 
  
   def swagger 
-    yaml_file = Rails.root.join('plugins', 'flux_tags', 'assets', 'swagger', 'tag_swagger.yaml') 
+    yaml_file = File.expand_path('../../lib/flux_tags/tag_swagger.yaml', __dir__)
  
     if File.exist?(yaml_file) 
       yaml_content = File.read(yaml_file) 
-      server_url = request.base_url 
+      # From the settings, not from the Host header of the request.
+      server_url = "#{Setting.protocol}://#{Setting.host_name}".chomp('/')
       yaml_content.gsub!("{server_url}", server_url) 
       render plain: yaml_content, content_type: 'application/x-yaml' 
     else 

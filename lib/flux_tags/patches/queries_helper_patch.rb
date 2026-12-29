@@ -24,32 +24,15 @@ module FluxTags
                   column_content_without_flux_tags(column, issue)
               end 
           end 
+          # Only the Tags column is handled here; every other column goes to Redmine's own csv_value.
           def csv_value_with_tags(column, object, value)
-              case column.name
-              when :attachments
-                value.to_a.map { |a| a.filename }.join("\n")
-              when :tags
-                value.collect(&:name).join(', ')
-              else
-                format_object(value, false) do |value|
-                  case value.class.name
-                  when 'Float', 'Rational', 'BigDecimal'
-                    sprintf("%.2f", value.to_f).gsub('.', l(:general_csv_decimal_separator))
-                  when 'IssueRelation'
-                    value.to_s(object)
-                  when 'Issue'
-                    if object.is_a?(TimeEntry)
-                      value.visible? ? "#{value.tracker} ##{value.id}: #{value.subject}" : "##{value.id}"
-                    else
-                      value.id
-                    end
-                  when 'ActiveRecord::Associations::CollectionProxy'
-                    value.collect { |v| v.to_s }.join(', ')
-                  else
-                    value
-                  end
-                end
-              end
+            if column.name == :tags
+              # A cell that starts with = + - @ (or a tab / return) is a formula to a spreadsheet: made text.
+              text = value.collect(&:name).join(', ')
+              text.match?(/\A[=+\-@\t\r]/) ? "'" + text : text
+            else
+              csv_value_without_tags(column, object, value)
+            end
           end
       end 
   end 

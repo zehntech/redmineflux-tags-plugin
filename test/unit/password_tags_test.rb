@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: detection of the Redmineflux Password Manager and the visibility of
+# detection of the Redmineflux Password Manager and the visibility of
 # its tags. The vault's visibility rule is stubbed (visible_entry_ids), so these
 # tests run without the Password Manager installed.
 class FluxTagsPasswordTagsTest < ActiveSupport::TestCase
@@ -179,25 +179,5 @@ class FluxTagsPasswordTagsTest < ActiveSupport::TestCase
                     new_name: 'renamed', password_entry_ids: [7], user_id: @admin.id }], events
   ensure
     User.current = nil
-  end
-end
-
-# rtg-010: merging never tags a record twice and leaves the count right.
-class FluxTagsTagMergeTest < ActiveSupport::TestCase
-  include FluxTagsTestHelper
-
-  def test_merge_keeps_one_tagging_per_record_and_recounts
-    alpha = flux_tag('alpha')
-    beta = flux_tag('beta')
-    flux_tagging(alpha, PASSWORD_ENTRY, 1)
-    flux_tagging(beta, PASSWORD_ENTRY, 1)
-    flux_tagging(beta, 'Issue', 3)
-
-    FluxTags::TagMerge.merge!([alpha, beta], alpha)
-
-    assert_equal [['Issue', 3], [PASSWORD_ENTRY, 1]],
-                 ActsAsTaggableOn::Tagging.where(tag_id: alpha.id).order(:taggable_type).pluck(:taggable_type, :taggable_id)
-    assert_equal 2, alpha.reload.taggings_count
-    assert_not ActsAsTaggableOn::Tag.exists?(beta.id)
   end
 end

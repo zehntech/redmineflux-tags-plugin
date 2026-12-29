@@ -1,56 +1,35 @@
+# Older endpoint that saves the tags of one issue (POST /update_issue_tags,
+# API key or session). The issue page now uses RfFluxTagsIssueTagsController;
+# this stays so existing scripts keep working, with the same permission rules.
 class IssueTagsZtController < ApplicationController
-    before_action :find_issues, only: %i[edit]
-    accept_api_auth :update
+  accept_api_auth :update
+  before_action :require_login
 
-    def edit
-        return unless FluxTags.setting?(:active_issue_tags) && User.current.allowed_to?(:manage_issues_tags, @project.first)
-        @issue_ids = params[:ids]
-        @bulk_edit = @issue_ids.size > 1
-        @issue_tags = if @bulk_edit
-            issues = @issues.map(&:tag_list)
-            issues.flatten!
-            issues.uniq 
-        else
-            @issues.first.tag_list
-        end
+  def update
+    issue = Issue.visible.find(params[:id])
+    return render(json: { error: 'Forbidden' }, status: :forbidden) unless RfFluxTags::IssueTags.allowed?(issue)
 
-        @issue_tags.sort!
+    value = params[:tag_list]
+    unless value.nil? || value.is_a?(String) || (value.is_a?(Array) && value.all? { |item| item.is_a?(String) })
+      return render(json: { error: 'tag_list must be text or a list of names' }, status: :unprocessable_entity)
+    end
 
-       end 
-    
-  
-    
-# ---------------------------------------
+    # The same limits as the editor on the issue page.
+    names = RfFluxTags.parse_names(value)
+    if RfFluxTags::TagListLimits.problem(names, issue.tag_list.to_a)
+      return render(json: { error: 'Too many tags, or a tag name that is too long' }, status: :unprocessable_entity)
+    end
 
-
-def update
-  @issue = Issue.find(params[:id])
-  unless User.current.allowed_to?(:manage_issues_tags, @issue.project)
-    render json: { error: "Forbidden" }, status: :forbidden
-    return
+    if RfFluxTags::IssueTags.replace(issue, names)
+      render json: { id: issue.id, subject: issue.subject, project_id: issue.project_id,
+                     tag_list: issue.reload.tag_list.to_a }
+    else
+      render json: { error: 'Failed to add tags' }, status: :unprocessable_entity
+    end
+  rescue ActiveRecord::RecordNotFound
+    render json: { error: 'Not found' }, status: :not_found
+  rescue StandardError => e
+    Rails.logger.warn "Failed to add Tags: #{e.inspect}"
+    render json: { error: 'Failed to add tags' }, status: :unprocessable_entity
   end
-  tags = params[:tag_list].split(",").map(&:strip) if params[:tag_list].present?
-
-  if update_tags(@issue, tags)
-    render json: @issue
-
-  else  
-    render json: { error: "Failed to add tags" }, status: :unprocessable_entity
-  end 
-
-rescue StandardError => e 
-  Rails.logger.warn "Failed to add Tags :#{e.inspect}"
-  render json: { error: "Failed to add tags" }, status: :unprocessable_entity
-end 
-
-def update_tags(issue, tags)
-  issue.tag_list = tags
-  issue.save
 end
-
-
-
-
-end 
-
-

@@ -13,7 +13,7 @@ class AddContextToTaggings < ActiveRecord::Migration[6.1]
     SQL
   end
 
-  # rtg-010: context belongs to acts-as-taggable-on's schema, which the first
+  # context belongs to acts-as-taggable-on's schema, which the first
   # migration also creates and other plugins (the Password Manager) use too.
   # Removing it here would break them; the first migration's down decides.
   def down; end

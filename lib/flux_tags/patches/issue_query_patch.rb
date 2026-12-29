@@ -19,19 +19,8 @@ module FluxTags
         
         module InstanceMethods
             def sql_for_tags_field(field, operator, value)
-                case operator
-                when '=','!'
-                    issues = Issue.tagged_with(values_for('tags'), any: true)
-                when '!*'
-                    issues = Issue.tagged_with ActsAsTaggableOn::Tag.all.map(&:to_s), exclude: true
-                else  
-                    issues = Issue.tagged_with ActsAsTaggableOn::Tag.all.map(&:to_s), any: true
-                end 
-                compare = operator.eql?('!') ? 'NOT IN' : 'IN'
-                ids_list = issues.collect {|issue| issue.id }.push(0).join(',')
-
-                "( #{ Issue.table_name }.id #{ compare } (#{ ids_list }) )"
-            end 
+                RfFluxTags::TagFilterSql.build('Issue', Issue.table_name, operator, values_for('tags'))
+            end
 
             def available_filters_with_tags
                 if @available_filters.blank?

@@ -7,11 +7,17 @@ module FluxTags
 
         base.class_eval do
           acts_as_ordered_taggable
+          include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
 
           before_save :prepare_tag_change
-          # BUG-FT-014: Removed after_save :remove_unused_tags —
+          # Removed after_save :remove_unused_tags —
           # auto-deleting zero-usage tags silently destroys tag data.
-          safe_attributes 'tag_list'
+          safe_attributes 'tag_list',
+                          if: lambda { |entry, user|
+                            user.admin? ||
+                              (entry.project ? user.allowed_to?(:manage_time_entries_tags, entry.project)
+                                             : user.allowed_to?(:manage_time_entries_tags, nil, global: true))
+                          }
 
           alias_method :copy_from_without_flux_tags, :copy_from if method_defined?(:copy_from)
           alias_method :copy_from, :copy_from_with_flux_tags if method_defined?(:copy_from)
@@ -50,7 +56,7 @@ module FluxTags
             .order('tags.name')
           
           if options[:name_like]
-            pattern = "%#{options[:name_like].to_s.strip}%"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(options[:name_like].to_s.strip.first(100))}%"
             result_scope = result_scope.where('LOWER(tags.name) LIKE LOWER(:pattern)', pattern: pattern)
           end
           

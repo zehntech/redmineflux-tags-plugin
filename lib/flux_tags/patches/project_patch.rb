@@ -6,10 +6,18 @@ module FluxTags
         base.send(:include, InstanceMethods)
         base.class_eval do
           acts_as_ordered_taggable
+          include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
           before_save :prepare_tag_change
-          # BUG-FT-014: Removed after_save :remove_unused_tags —
+          # Removed after_save :remove_unused_tags —
           # auto-deleting zero-usage tags silently destroys tag data.
-          safe_attributes 'tag_list'
+          # For an existing project the right has to be held on that project; only when a project is being
+          # created (no project yet) is the right looked for in any role of the person.
+          safe_attributes 'tag_list',
+                          if: lambda { |project, user|
+                            user.admin? ||
+                              (project.new_record? ? user.allowed_to?(:manage_project_tags, nil, global: true)
+                                                   : user.allowed_to?(:manage_project_tags, project))
+                          }
       
 
           # searchable_options[:columns] ||= []
@@ -29,7 +37,7 @@ module FluxTags
 
       module ClassMethods
         def available_tags(options = {})
-          projects_scope = Project.all
+          projects_scope = Project.visible.select(:id)
 
           result_scope = ActsAsTaggableOn::Tag.joins(:taggings)
             .select('tags.id, tags.name, tags.taggings_count, COUNT(taggings.id) as count')
@@ -38,7 +46,7 @@ module FluxTags
             .order('tags.name')
 
           if options[:name_like]
-            pattern = "%#{options[:name_like].to_s.strip}%"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(options[:name_like].to_s.strip.first(100))}%"
             result_scope = result_scope.where('LOWER(tags.name) LIKE LOWER(:p)', :p => pattern)
           end
 

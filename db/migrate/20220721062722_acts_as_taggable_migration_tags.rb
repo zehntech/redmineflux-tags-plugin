@@ -1,5 +1,5 @@
 class ActsAsTaggableMigrationTags < ActiveRecord::Migration[5.2]
-  # rtg-010: the tables may already exist, made by another user of
+  # the tables may already exist, made by another user of
   # acts-as-taggable-on's schema (the Redmineflux Password Manager creates
   # the same tables when it is installed first). These columns make them
   # acts-as-taggable-on tables.
@@ -54,7 +54,7 @@ class ActsAsTaggableMigrationTags < ActiveRecord::Migration[5.2]
 
   end
 
-  # rtg-010: while another plugin still uses the tables, only flux_tags' own
+  # while another plugin still uses the tables, only flux_tags' own
   # taggings are removed; the tables, the tag rows and every column stay.
   def down
     return unless table_exists?(ActsAsTaggableOn.tags_table) && table_exists?(ActsAsTaggableOn.taggings_table)

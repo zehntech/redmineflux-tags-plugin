@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: the shared tags/taggings tables have every column flux_tags' migrations create.
+# the shared tags/taggings tables have every column flux_tags' migrations create.
 class FluxTagsSharedTagsSchemaTest < ActiveSupport::TestCase
   def test_complete_on_the_migrated_database
     assert_empty FluxTags::SharedTagsSchema.missing

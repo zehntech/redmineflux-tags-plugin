@@ -11,7 +11,7 @@ class AddTaggerToTaggings < ActiveRecord::Migration[6.1]
     end
   end
 
-  # rtg-010: tagger_* belong to acts-as-taggable-on's schema, which the first
+  # tagger_* belong to acts-as-taggable-on's schema, which the first
   # migration also creates and other plugins (the Password Manager) use too.
   # Removing them here would break them; the first migration's down decides.
   def down; end

@@ -1,5 +1,8 @@
-module FluxTags  
+module FluxTags
   module Patches
+    # The PDF export of the issue list: Redmine's own fetch_row_values does the work (rounding of decimals,
+    # attachments, watchers, custom fields, dates), this only fills in what Redmine does not know:
+    # the Tags column, and a Parent task that the reader may not see stays empty.
     module IssuesPdfHelperPatch
       def self.included(base)
         base.send(:include, InstanceMethods)
@@ -8,41 +11,25 @@ module FluxTags
           alias_method :fetch_row_values, :fetch_row_values_with_tags
         end
       end
-  
+
       module InstanceMethods
         def fetch_row_values_with_tags(issue, query, level)
-          query.inline_columns.collect do |column|
-            s = if column.is_a?(QueryCustomFieldColumn)
-                  cv = issue.visible_custom_field_values.detect { |v| v.custom_field_id == column.custom_field.id }
-                  show_value(cv, false)
-                else
-                  value = if column.name.to_s == 'parent.subject'
-                  # A parent the reader may not see shows nothing, as in Redmine's own list.
-                  issue.parent && issue.parent.visible?(User.current) ? issue.parent.subject.to_s : ''
-                  else
-                  value = issue.send(column.name)
-                  end
-                  if column.name == :subject
-                    value = "  " * level.to_i + value.to_s
-                  end
-                  if value.is_a?(Date)
-                    format_date(value)
-                  elsif value.is_a?(Time)
-                    format_time(value)
-                  elsif value.respond_to?(:map)
-                    value.map(&:to_s).compact.join(',')
-                  else
-                    value
-                  end
-                end
-            s.to_s
+          values = fetch_row_values_without_tags(issue, query, level)
+          query.inline_columns.each_with_index do |column, index|
+            case column.name.to_s
+            when 'tags'
+              values[index] = issue.tags.map(&:to_s).join(',')
+            when 'parent.subject'
+              values[index] = issue.parent && issue.parent.visible?(User.current) ? issue.parent.subject.to_s : ''
+            end
           end
+          values
         end
       end
     end
   end
 end
-  base = Redmine::Export::PDF::IssuesPdfHelper
-  patch = FluxTags::Patches::IssuesPdfHelperPatch
-  base.send(:include, patch) unless base.included_modules.include?(patch)
-  
+
+base = Redmine::Export::PDF::IssuesPdfHelper
+patch = FluxTags::Patches::IssuesPdfHelperPatch
+base.send(:include, patch) unless base.included_modules.include?(patch)

@@ -8,7 +8,7 @@ module FluxTags
           acts_as_ordered_taggable
           include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
           before_save :prepare_tag_change
-          # BUG-FT-014: Removed after_save :remove_unused_tags —
+          # Removed after_save :remove_unused_tags —
           # auto-deleting zero-usage tags silently destroys tag data.
           # For an existing project the right has to be held on that project; only when a project is being
           # created (no project yet) is the right looked for in any role of the person.

@@ -1,7 +1,7 @@
 # Load the Redmine helper
 require File.expand_path(File.dirname(__FILE__) + '/../../../test/test_helper')
 
-# rtg-010: tags and taggings for tests, including taggings of password entries
+# tags and taggings for tests, including taggings of password entries
 # (PasswordManager::Entry) written without loading their record, so the tests
 # run whether or not the Redmineflux Password Manager is installed.
 module FluxTagsTestHelper

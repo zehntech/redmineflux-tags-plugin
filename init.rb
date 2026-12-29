@@ -6,7 +6,7 @@ Redmine::Plugin.register :flux_tags do
   name 'Redmineflux Tags plugin'
   author 'Redmineflux - Powered by Zehntech Technologies Inc'
   description 'Streamline project management tasks using Redmineflux Tag Plugin for categorize and retrieve information efficiently with tags.'
-  version '5.0.0'
+  version '5.1.0'
   url 'https://www.redmineflux.com/knowledge-base/plugins/tag-plugin'
   author_url 'https://www.redmineflux.com'
 
@@ -65,7 +65,7 @@ elsif Redmine::VERSION::MAJOR >= 5
   require File.expand_path('./lib/flux_tags/patches/time_entry_query_patch.rb', __dir__)
   require File.expand_path('./lib/flux_tags/patches/issues_controller_patch.rb', __dir__)
   require File.expand_path('./lib/flux_tags/patches/issues_pdf_helper_patch', __dir__)
-  # rtg-010: Password Manager compatibility (checked at request time, never here:
+  # Password Manager compatibility (checked at request time, never here:
   # that plugin registers after this one).
   require File.expand_path('./lib/flux_tags/shared_tags_schema', __dir__)
   require File.expand_path('./lib/flux_tags/password_tags', __dir__)

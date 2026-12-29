@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module FluxTags
-  # rtg-010: tags of the Redmineflux Password Manager's entries. Since its
-  # rfpm-026 they live in the shared tags/taggings tables, with the taggable
+  # tags of the Redmineflux Password Manager's entries. In current Password Manager
+  # versions they live in the shared tags/taggings tables, with the taggable
   # type PasswordManager::Entry and the context "tags".
   #
   # Everything here is decided at request time: plugins load alphabetically,
@@ -54,8 +54,8 @@ module FluxTags
       @compatible = nil
     end
 
-    # A vault older than rfpm-026 has no Tagging model; one that has not run
-    # rfpm-026's migrations still has its own join table.
+    # A vault from an older Password Manager version has no Tagging model; one that
+    # has not run the newer migrations still has its own join table.
     def self.legacy_tags?
       tagging_class.nil? || ActiveRecord::Base.connection.data_source_exists?(LEGACY_TABLE)
     end
@@ -111,7 +111,7 @@ module FluxTags
       ids ? others.or(ActsAsTaggableOn::Tagging.where(taggable_type: TAGGABLE_TYPE, taggable_id: ids)) : others
     end
 
-    # The tags of scope the user may see (SEC-002): all but those whose every
+    # The tags of scope the user may see: all but those whose every
     # tagging is a hidden password tagging. A tag with other taggings, or with
     # none, stays. NULL tag ids are left out of both sub-queries, because
     # NOT IN over a NULL matches nothing.

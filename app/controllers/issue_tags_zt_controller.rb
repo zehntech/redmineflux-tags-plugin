@@ -16,7 +16,7 @@ class IssueTagsZtController < ApplicationController
 
     # The same limits as the editor on the issue page.
     names = RfFluxTags.parse_names(value)
-    if names.size > RfFluxTags::TAG_LIST_LIMIT || names.any? { |name| name.length > RfFluxTags::TAG_NAME_MAX }
+    if RfFluxTags::TagListLimits.problem(names, issue.tag_list.to_a)
       return render(json: { error: 'Too many tags, or a tag name that is too long' }, status: :unprocessable_entity)
     end
 

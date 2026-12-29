@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module FluxTags
-  # rtg-010: whether the shared tag tables (acts-as-taggable-on's `tags` and
+  # whether the shared tag tables (acts-as-taggable-on's `tags` and
   # `taggings`, also used by the Redmineflux Password Manager) have every
   # column that flux_tags' migrations create.
   module SharedTagsSchema

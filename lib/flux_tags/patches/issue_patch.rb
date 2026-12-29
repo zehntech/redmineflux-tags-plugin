@@ -7,7 +7,7 @@ module FluxTags
         base.class_eval do
           acts_as_ordered_taggable
           include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
-          # BUG-FT-014: Removed after_save :remove_unused_tags_custom —
+          # Removed after_save :remove_unused_tags_custom —
           # auto-deleting zero-usage tags silently destroys tag data.
           # Tags must only be deleted via explicit delete_tag.
           before_save :prepare_tag_change

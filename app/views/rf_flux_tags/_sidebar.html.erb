@@ -1,6 +1,9 @@
-<%# A few tags in the sidebar of the issue list, and "View all". Set under Administration > Plugins > Tags. %>
+<%# A few tags in the sidebar of the issue list, and "View all". Set under Administration > Plugins > Tags.
+    Issues#index only — this partial's hook also fires on Calendar/Gantt, which share the same
+    sidebar, but this plugin's own CSS/JS (see tags/_header_assets.html.erb) only loads on the
+    issues/projects/timelog/settings controllers, so the list would render unstyled there. %>
 <% style = RfFluxTags.sidebar_style %>
-<% if !@issue && style != 'none' %>
+<% if !@issue && style != 'none' && controller_name == 'issues' && action_name == 'index' %>
   <% all_tags = rf_flux_tags_sidebar_tags %>
   <% if all_tags.any? %>
     <% tags = all_tags.first(RfFluxTags.sidebar_limit) %>

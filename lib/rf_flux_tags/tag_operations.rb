@@ -89,7 +89,7 @@ module RfFluxTags
       ids = tags.map(&:id)
       before = FluxTags::PasswordTags.snapshot(ids)
       tag_class.transaction do
-        # Same approach as the REST API (BUG-FT-007): drop the taggings in one
+        # Same approach as the REST API: drop the taggings in one
         # statement so a stale taggings_count cannot make the delete time out.
         ActsAsTaggableOn::Tagging.where(tag_id: ids).delete_all
         tag_class.where(id: ids).update_all(taggings_count: 0)

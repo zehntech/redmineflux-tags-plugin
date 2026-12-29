@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: detection of the Redmineflux Password Manager and the visibility of
+# detection of the Redmineflux Password Manager and the visibility of
 # its tags. The vault's visibility rule is stubbed (visible_entry_ids), so these
 # tests run without the Password Manager installed.
 class FluxTagsPasswordTagsTest < ActiveSupport::TestCase

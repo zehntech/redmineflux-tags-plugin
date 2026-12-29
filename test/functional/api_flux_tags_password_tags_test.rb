@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010 (SEC-002): the REST API never shows a tag used only on password
+# the REST API never shows a tag used only on password
 # entries the caller cannot see. The vault's rule is stubbed: user 2 may see
 # password entry 1, not entry 2.
 class FluxTagsApiPasswordTagsTest < Redmine::ControllerTest

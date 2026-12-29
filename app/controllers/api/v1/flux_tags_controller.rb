@@ -22,7 +22,7 @@ module Api
 
       rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
 
-      # rtg-010: the record list of password entries is the Password Manager's
+      # the record list of password entries is the Password Manager's
       # own API, which applies its API switch, permissions and audit.
       PASSWORD_RECORDS_MESSAGE = "Password entries are listed by the Password Manager's own API " \
                                  '(GET /projects/:id/password_entries.json?tag=...), which applies its API switch, ' \
@@ -33,7 +33,7 @@ module Api
 
       # GET /api/v1/flux_tags/tags
       def index
-        # Tags that exist only on records (or password entries) the user cannot see are left out (rtg-010, FT-A4).
+        # Tags that exist only on records (or password entries) the user cannot see are left out.
         scope = visible_tags(ActsAsTaggableOn::Tag.order(:name))
         scope = scope.where('LOWER(tags.name) LIKE LOWER(?)', "%#{sanitize_like(params[:q])}%") if params[:q].present?
         scope = filter_tags_by_context(scope, params[:context]) if params[:context].present?
@@ -110,7 +110,7 @@ module Api
         return unless authorize_password_taggings([tag.id])
 
         before = FluxTags::PasswordTags.snapshot([tag.id])
-        # BUG-FT-007/FT-003: bypass counter-cache callbacks to avoid timeouts
+        # bypass counter-cache callbacks to avoid timeouts
         # caused by negative or corrupted taggings_count values. Manually
         # delete all taggings first, reset the counter, then destroy the tag.
         ActsAsTaggableOn::Tagging.where(tag_id: tag.id).delete_all
@@ -137,7 +137,7 @@ module Api
           return render_error('You do not have permission to change the tags of this issue', :forbidden)
         end
 
-        names = tag_names_param
+        names = tag_names_param(issue)
         return unless names
 
         old_tag_ids = issue.tags.pluck(:id)
@@ -216,7 +216,7 @@ module Api
       private
 
       # Two requests that create the same name at the same moment: the one that loses the race gets the tag the
-      # other one made (the API promises the existing tag when the name exists), not an error (#124190).
+      # other one made (the API promises the existing tag when the name exists), not an error.
       def create_or_find_tag(name)
         ActsAsTaggableOn::Tag.create!(name: name)
       rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
@@ -245,7 +245,7 @@ module Api
       # Changing the shared tag library (create, rename, delete) is for administrators, the same as the
       # administration page. A role that holds "Manage tags" in one project is not a right over the tags of every
       # project (those operations act on all taggings of the whole instance). The "Manage tags" permission is
-      # kept in the role form for other plugins but does not open these actions (#123871).
+      # kept in the role form for other plugins but does not open these actions.
       def require_admin_api
         return true if User.current.admin?
 
@@ -253,7 +253,7 @@ module Api
         false
       end
 
-      # rtg-010 (SEC-002): a non-admin may not rename or delete a tag
+      # a non-admin may not rename or delete a tag
       # that is also on password entries the user cannot see.
       def authorize_password_taggings(tag_ids)
         return true unless FluxTags::PasswordTags.touches_hidden?(tag_ids, User.current)
@@ -296,7 +296,7 @@ module Api
       end
 
       def update_taggable_tags(record)
-        names = tag_names_param
+        names = tag_names_param(record)
         return unless names
 
         # Capture affected tag IDs before the change so we can recalculate counts.
@@ -311,7 +311,7 @@ module Api
       end
 
       def render_taggable_result(record, old_tag_ids)
-        # BUG-FT-003: Recalculate taggings_count from actual DB rows for all
+        # Recalculate taggings_count from actual DB rows for all
         # affected tags. Counter cache can drift negative after earlier changes
         # that use update_all (bypassing callbacks). Using COUNT(*) is the only
         # reliable source of truth.
@@ -321,13 +321,13 @@ module Api
           actual_count = ActsAsTaggableOn::Tagging.where(tag_id: tag.id).count
           ActsAsTaggableOn::Tag.where(id: tag.id).update_all(taggings_count: actual_count)
         end
-        # BUG-FT-014: Do NOT call remove_unused_tags! — tags must only be
+        # Do NOT call remove_unused_tags! — tags must only be
         # deleted explicitly via DELETE /tags/:id, not auto-deleted when
         # usage count drops to zero.
         render_success(taggable: taggable_json(record), tags: tag_list_json(record))
       end
 
-      # A tag the user may see (rtg-010 for password entries, FT-A4 for records of other projects).
+      # A tag the user may see (for records of other projects).
       def visible_tags(scope)
         scope = FluxTags::PasswordTags.visible_tags(scope, User.current)
         RfFluxTags::TagVisibility.visible_tags(scope, User.current)
@@ -374,7 +374,7 @@ module Api
       # The tag names of a tagging request, cleaned and checked. nil (and an answer is sent) when the request
       # has no tag list at all, when it is not a list of names, or when the names are not acceptable. An EMPTY
       # list sent on purpose removes the tags, a request that forgot the list does not wipe them.
-      def tag_names_param
+      def tag_names_param(record = nil)
         key = params.key?(:tag_list) ? :tag_list : (params.key?(:tags) ? :tags : nil)
         if key.nil?
           render_error('tag_list is required (send an empty list to remove all tags)', :unprocessable_entity)
@@ -388,11 +388,13 @@ module Api
         end
 
         names = RfFluxTags.parse_names(value)
-        if names.size > RfFluxTags::TAG_LIST_LIMIT
+        # Only what the request ADDS counts: a record that already holds more than the limit, or a tag with a long
+        # name, from before the limit existed can still be changed (and tags taken away from it).
+        case RfFluxTags::TagListLimits.problem(names, record ? record.tag_list.to_a : [])
+        when :too_many
           render_error("At most #{RfFluxTags::TAG_LIST_LIMIT} tags can be set at once", :unprocessable_entity)
           return nil
-        end
-        if names.any? { |name| name.length > RfFluxTags::TAG_NAME_MAX }
+        when :name_too_long
           render_error("A tag name is too long (maximum is #{RfFluxTags::TAG_NAME_MAX} characters)", :unprocessable_entity)
           return nil
         end
@@ -421,7 +423,7 @@ module Api
       end
 
       # How often the tags of a response are used and on what kind of record, counting only what the user may
-      # see (FT-A4), for all of them in one query.
+      # see, for all of them in one query.
       def preload_usage(tags)
         @usage = (@usage || {}).merge(RfFluxTags::TagVisibility.usage(tags.map(&:id), User.current))
       end
@@ -437,7 +439,7 @@ module Api
         }
       end
 
-      # BUG-FT-004: ActsAsTaggableOn always stores context="tags" (the default
+      # ActsAsTaggableOn always stores context="tags" (the default
       # context), so plucking :context returns ["tags"] which the MCP filters out.
       # Return the taggable_types instead, mapped to human-readable context names.
       def tag_contexts(types)

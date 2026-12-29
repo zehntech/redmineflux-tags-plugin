@@ -77,6 +77,8 @@ a.rf-flux-tags-chip:focus-visible { outline: 2px solid var(--rf-flux-tags-accent
 .rf-flux-tags-chips { display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .rf-flux-tags-empty { color: var(--rf-flux-tags-muted); }
 td.tags .rf-flux-tags-chip, td.tags .rf-flux-tags-chips { margin: 1px 4px 1px 0; }
+/* Redmine keeps list cells on one line; an issue with many tags would make this column thousands of pixels wide and squeeze the subject. */
+table.list td.tags { white-space: normal; min-width: 160px; max-width: 480px; }
 
 /* Visually hidden, never pushed off-screen (a negative offset makes right-to-left pages scroll sideways). */
 .rf-flux-tags-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

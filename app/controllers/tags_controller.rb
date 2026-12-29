@@ -1,5 +1,5 @@
 class TagsController < ApplicationController
-  # rtg-010 (SEC-001): no skip_before_action :verify_authenticity_token. These
+  # no skip_before_action :verify_authenticity_token. These
   # admin actions also change the tags of password entries; the forms carry
   # the token and tags.js sends it with the delete request.
   before_action :require_admin

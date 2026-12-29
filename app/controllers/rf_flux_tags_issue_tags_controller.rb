@@ -16,11 +16,11 @@ class RfFluxTagsIssueTagsController < ApplicationController
     end
 
     names = RfFluxTags.parse_names(params[:tag_list])
-    if names.size > RfFluxTags::TAG_LIST_LIMIT
+    case RfFluxTags::TagListLimits.problem(names, @issue.tag_list.to_a)
+    when :too_many
       return render json: { error: l(:rf_flux_tags_error_too_many, count: RfFluxTags::TAG_LIST_LIMIT) },
                     status: :unprocessable_entity
-    end
-    if names.any? { |name| name.length > RfFluxTags::TAG_NAME_MAX }
+    when :name_too_long
       return render json: { error: l(:rf_flux_tags_error_name_too_long, count: RfFluxTags::TAG_NAME_MAX) },
                     status: :unprocessable_entity
     end

@@ -29,7 +29,7 @@ module FluxTags
 
           private
 
-          # The suggestions must always reflect the live tag list (rtg-001).
+          # The suggestions must always reflect the live tag list.
           def disable_autocomplete_caching
             response.headers['Cache-Control'] = 'no-store'
           end

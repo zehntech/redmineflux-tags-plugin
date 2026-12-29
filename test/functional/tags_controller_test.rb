@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: the admin tag actions with tags used on password entries.
+# the admin tag actions with tags used on password entries.
 class FluxTagsTagsControllerTest < Redmine::ControllerTest
   tests TagsController
   include FluxTagsTestHelper
@@ -62,7 +62,7 @@ class FluxTagsTagsControllerTest < Redmine::ControllerTest
   end
 end
 
-# rtg-010: the Password Tags tab of Administration » Plugins » Tags.
+# the Password Tags tab of Administration » Plugins » Tags.
 class FluxTagsPasswordTabTest < Redmine::ControllerTest
   tests SettingsController
   include FluxTagsTestHelper

@@ -10,7 +10,7 @@ module FluxTags
           include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
 
           before_save :prepare_tag_change
-          # BUG-FT-014: Removed after_save :remove_unused_tags —
+          # Removed after_save :remove_unused_tags —
           # auto-deleting zero-usage tags silently destroys tag data.
           safe_attributes 'tag_list',
                           if: lambda { |entry, user|

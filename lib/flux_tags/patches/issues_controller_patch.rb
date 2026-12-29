@@ -9,7 +9,7 @@ module FluxTags
                 include TagsHelper
                 # A bulk update that carries only tag fields has no issue[...] parameter at all. Core copes, but
                 # other plugins that extend parse_params_for_bulk_update read from it and fail (500), so it is
-                # always present, if empty (#124189).
+                # always present, if empty.
                 before_action :rf_flux_tags_ensure_issue_params, only: :bulk_update
             end
 

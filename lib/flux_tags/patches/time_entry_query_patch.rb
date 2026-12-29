@@ -17,21 +17,8 @@ module FluxTags
 
       module InstanceMethods
         def sql_for_tags_field(field, operator, value)
-          case operator
-          when '=', '!'
-            time_entries = TimeEntry.tagged_with(values_for('tags'), any: true)
-          when '!*'
-            time_entries = TimeEntry.tagged_with(ActsAsTaggableOn::Tag.all.map(&:to_s), exclude: true)
-          else  
-            time_entries = TimeEntry.tagged_with(ActsAsTaggableOn::Tag.all.map(&:to_s), any: true)
-          end 
-          compare = operator.eql?('!') ? 'NOT IN' : 'IN'
-          ids_list = time_entries.collect {|time_entry| time_entry.id }.push(0).join(',')
-
-          puts "ids_list:TimeEntry:: #{ids_list}"
-
-          "(#{TimeEntry.table_name}.id #{compare} (#{ids_list}))"
-        end 
+          RfFluxTags::TagFilterSql.build('TimeEntry', TimeEntry.table_name, operator, values_for('tags'))
+        end
 
         def available_filters_with_tags
           if @available_filters.blank?

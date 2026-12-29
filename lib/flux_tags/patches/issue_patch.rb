@@ -6,11 +6,19 @@ module FluxTags
         base.send(:include, InstanceMethods)
         base.class_eval do
           acts_as_ordered_taggable
-          # BUG-FT-014: Removed after_save :remove_unused_tags_custom —
+          include RfFluxTags::TagListLimits unless include?(RfFluxTags::TagListLimits)
+          # Removed after_save :remove_unused_tags_custom —
           # auto-deleting zero-usage tags silently destroys tag data.
           # Tags must only be deleted via explicit delete_tag.
           before_save :prepare_tag_change
-          safe_attributes 'tag_list'
+          # Only people who may manage issue tags can set them, through the form,
+          # bulk edit or the REST API.
+          safe_attributes 'tag_list',
+                          if: lambda { |issue, user|
+                            user.admin? ||
+                              (user.allowed_to?(:manage_issues_tags, issue.project) &&
+                               (issue.new_record? || issue.attributes_editable?(user)))
+                          }
           alias_method :copy_from_without_flux_tags, :copy_from
           alias_method :copy_from, :copy_from_with_flux_tags
 
@@ -44,7 +52,7 @@ module FluxTags
             .order('tags.name')
 
           if options[:name_like]
-            pattern = "%#{options[:name_like].to_s.strip}%"
+            pattern = "%#{ActiveRecord::Base.sanitize_sql_like(options[:name_like].to_s.strip.first(100))}%"
             result_scope = result_scope.where('LOWER(tags.name) LIKE LOWER(:p)', :p => pattern)
           end
 
@@ -80,7 +88,9 @@ module FluxTags
         def copy_from_with_flux_tags(arg, options = {})
           copy_from_without_flux_tags(arg, options)
           issue = arg.is_a?(Issue) ? arg : Issue.visible.find(arg)
-          self.tag_list = issue.tag_list
+          # The tags are copied only when the person may set tags on the new issue (the copy skipped that rule).
+          allowed = User.current.admin? || (project && User.current.allowed_to?(:manage_issues_tags, project))
+          self.tag_list = issue.tag_list if allowed
           self
         end
         def remove_unused_tags_custom

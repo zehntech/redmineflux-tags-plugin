@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010 (SEC-002): the REST API never shows a tag used only on password
+# the REST API never shows a tag used only on password
 # entries the caller cannot see. The vault's rule is stubbed: user 2 may see
 # password entry 1, not entry 2.
 class FluxTagsApiPasswordTagsTest < Redmine::ControllerTest
@@ -10,6 +10,7 @@ class FluxTagsApiPasswordTagsTest < Redmine::ControllerTest
   fixtures :users, :email_addresses, :user_preferences, :roles, :members, :member_roles, :projects
 
   def setup
+    Setting.rest_api_enabled = '1' # the API answers only while Redmine's REST API switch is on
     FluxTags::PasswordTags.stubs(:visible_entry_ids).returns([1])
     @hidden_only = flux_tag('hidden-only')
     flux_tagging(@hidden_only, PASSWORD_ENTRY, 2)
@@ -54,17 +55,22 @@ class FluxTagsApiPasswordTagsTest < Redmine::ControllerTest
     assert_match %r{password_entries\.json}, body['error']['message']
   end
 
-  def test_manage_tags_user_cannot_change_tags_on_hidden_entries
+  # Changing the shared tag library is for administrators only (a role right in one project is not enough),
+  # so a non-admin never reaches the password-entry rule; the rule still holds for what an admin may do.
+  def test_a_user_with_the_manage_tags_right_but_no_admin_cannot_change_any_tag
     Role.find(1).add_permission!(:manage_tags)
     issue_only = flux_tag('issue-only')
     flux_tagging(issue_only, 'Issue', 1)
 
     api(:delete, :destroy, 2, id: @hidden_only.id)
-    assert_response :not_found
+    assert_response :forbidden
     api(:delete, :destroy, 2, id: @shared.id)
     assert_response :forbidden
     assert ActsAsTaggableOn::Tag.exists?(@shared.id)
     api(:delete, :destroy, 2, id: issue_only.id)
+    assert_response :forbidden
+    assert ActsAsTaggableOn::Tag.exists?(issue_only.id)
+    api(:delete, :destroy, 1, id: issue_only.id)
     assert_response :success
   end
 

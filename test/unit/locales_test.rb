@@ -1,7 +1,7 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: every locale has the Password Manager strings, and no locale
-# defines a key twice (the later one silently wins, see rtg-004).
+# every locale has the Password Manager strings, and no locale
+# defines a key twice (the later one silently wins).
 class FluxTagsLocalesTest < ActiveSupport::TestCase
   LOCALE_FILES = Dir[File.expand_path('../../config/locales/*.yml', __dir__)].sort
   PASSWORD_TAG_KEYS = %w[label_password_entry_tags text_flux_tags_pm_legacy_tags

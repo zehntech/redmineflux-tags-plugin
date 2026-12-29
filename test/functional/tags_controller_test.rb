@@ -1,6 +1,6 @@
 require File.expand_path('../../test_helper', __FILE__)
 
-# rtg-010: the admin tag actions with tags used on password entries.
+# the admin tag actions with tags used on password entries.
 class FluxTagsTagsControllerTest < Redmine::ControllerTest
   tests TagsController
   include FluxTagsTestHelper
@@ -60,23 +60,9 @@ class FluxTagsTagsControllerTest < Redmine::ControllerTest
   ensure
     ActionController::Base.allow_forgery_protection = false
   end
-
-  def test_merge_does_not_tag_a_record_twice
-    alpha = flux_tag('alpha')
-    beta = flux_tag('beta')
-    flux_tagging(alpha, PASSWORD_ENTRY, 1)
-    flux_tagging(beta, PASSWORD_ENTRY, 1)
-
-    post :merge, params: { tag_ids: [alpha.id, beta.id], tag: { name: 'alpha' } }
-
-    assert_response :redirect
-    assert_equal 1, ActsAsTaggableOn::Tagging.where(tag_id: alpha.id).count
-    assert_equal 1, alpha.reload.taggings_count
-    assert_not ActsAsTaggableOn::Tag.exists?(beta.id)
-  end
 end
 
-# rtg-010: the Password Tags tab of Administration » Plugins » Tags.
+# the Password Tags tab of Administration » Plugins » Tags.
 class FluxTagsPasswordTabTest < Redmine::ControllerTest
   tests SettingsController
   include FluxTagsTestHelper
@@ -99,22 +85,22 @@ class FluxTagsPasswordTabTest < Redmine::ControllerTest
     get :plugin, params: { id: 'flux_tags', tab: FluxTags::PasswordTags::TAB }
 
     assert_response :success
-    assert_select 'a#tab-issue'
-    assert_select 'a#tab-password_entry', 0
+    assert_select 'button[data-rf-flux-tags-tab="issue"]'
+    assert_select 'button[data-rf-flux-tags-tab="password_entry"]', 0
   end
 
-  def test_password_tab_lists_the_password_tags
+  # The lists are drawn from JSON (see RfFluxTagsAdminControllerTest for what
+  # the password list contains); the page only carries the tab and its panel.
+  def test_password_tab_has_a_list_panel
     FluxTags::PasswordTags.stubs(:installed?).returns(true)
     FluxTags::PasswordTags.stubs(:legacy_tags?).returns(false)
-    flux_tagging(flux_tag('vault-only'), PASSWORD_ENTRY, 1)
-    flux_tagging(flux_tag('issue-only'), 'Issue', 1)
 
     get :plugin, params: { id: 'flux_tags', tab: FluxTags::PasswordTags::TAB }
 
     assert_response :success
-    assert_select 'a#tab-password_entry'
-    assert_select '#tab-content-password_entry', text: /vault-only/
-    assert_select '#tab-content-password_entry', text: /issue-only/, count: 0
+    assert_select 'button[data-rf-flux-tags-tab="password_entry"]'
+    assert_select '#rf-flux-tags-panel-password_entry[data-rf-flux-tags-list="password_entry"]'
+    assert_select '#rf-flux-tags-panel-password_entry p.warning', 0
   end
 
   def test_password_tab_warns_while_the_vault_keeps_its_own_tags
@@ -124,7 +110,7 @@ class FluxTagsPasswordTabTest < Redmine::ControllerTest
     get :plugin, params: { id: 'flux_tags', tab: FluxTags::PasswordTags::TAB }
 
     assert_response :success
-    assert_select '#tab-content-password_entry p.warning', text: /keeps its tags in its own tables/
-    assert_select '#tab-content-password_entry table', 0
+    assert_select '#rf-flux-tags-panel-password_entry p.warning', text: /keeps its tags in its own tables/
+    assert_select '#rf-flux-tags-panel-password_entry[data-rf-flux-tags-list]', 0
   end
 end

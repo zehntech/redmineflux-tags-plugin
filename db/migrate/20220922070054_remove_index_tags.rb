@@ -4,7 +4,7 @@ class RemoveIndexTags < ActiveRecord::Migration[5.2]
     #Ex:- change_column("admin_users", "email", :string, :limit =>25)
   end
 
-  # rtg-010: nothing to undo (name stays a string). As `change`, rolling back
+  # nothing to undo (name stays a string). As `change`, rolling back
   # raised IrreversibleMigration and stopped uninstalling half way.
   def down; end
 end

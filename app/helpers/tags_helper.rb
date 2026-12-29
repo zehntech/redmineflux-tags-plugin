@@ -5,6 +5,7 @@ module TagsHelper
   include ActsAsTaggableOn::TagsHelper
   include FiltersHelper
   include RedminefluxIconCompat::Helper
+  include RfFluxTagsHelper
 
   def rf_toggle_check_icon
     if rf_sprite_icons_available?
@@ -15,37 +16,12 @@ module TagsHelper
   end
 
 
+  # A tag as a coloured chip that opens the records carrying it. The chip
+  # itself is drawn by RfFluxTagsHelper.
   def render_tag_link(tag, options = {})
-    use_colors = FluxTags.settings[:issues_use_colors].to_i > 0
-    if use_colors
-      tag_bg_color = tag_color(tag)
-      tag_style = "background-color: #{tag_bg_color}; color: black"
-    end
-
-    filters = [[:tags, '=', tag.name]]
-    filters << [:status_id, 'o'] if options[:open_only]
-    if options[:use_search]
-      content = link_to tag, { controller: 'search', action: 'index',
-        id: @project, q: tag.name, wiki_pages: true, issues: true,
-        display_type: 'list' }, style: tag_style
-      else
-        if params[:controller] == 'settings'
-          content = tag.name
-        else
-          content = link_to_filter tag.name, filters, project_id: @project, display_type: 'list'
-        end
-      end
-    if options[:show_count]
-      content << content_tag('span', "(#{ tag.count })", class: 'tag-count')
-    end
-
-    style = if use_colors
-        { class: 'tag-label-color',
-          style: tag_style }
-      else
-        { class: 'tag-label-without-color' }
-      end
-    content_tag 'span', content, style
+    count = nil
+    count = tag[:count].to_i if options[:show_count] && tag.respond_to?(:has_attribute?) && tag.has_attribute?(:count)
+    rf_flux_tags_chip(tag, link: params[:controller] != 'settings', count: count)
   end
 
   def tag_color(tag)
@@ -67,7 +43,6 @@ module TagsHelper
 
 
   def render_tags_list(tags, options = {})
-    puts "SETTINGSSS"
     unless tags.nil? or tags.empty?
       content, style = '', options.delete(:style)
       tags = tags.to_a
@@ -116,34 +91,6 @@ module TagsHelper
     end if include_in_api_response?('tags')
   end
   
-
-
-  def csv_value(column, object, value)
-    case column.name
-    when :attachments
-      value.to_a.map {|a| a.filename}.join("\n")
-    else
-      format_object(value, false) do |value|
-        case value.class.name
-        when 'Float'
-          sprintf("%.2f", value).gsub('.', l(:general_csv_decimal_separator))
-        when 'IssueRelation'
-          value.to_s(object)
-        when 'Issue'
-          if object.is_a?(TimeEntry)
-            value.visible? ? "#{value.tracker} ##{value.id}: #{value.subject}" : "##{value.id}"
-          else
-            value.id
-          end
-
-        when 'ActiveRecord::Associations::CollectionProxy'
-          value.collect{|v| v.to_s}.join(',')
-        else
-          value
-        end
-      end
-    end
-  end
 
 
   private
